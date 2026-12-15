@@ -998,7 +998,7 @@ function __bootApp(){
   </button>
   <button class="nav-btn" onclick="showPage('page-ho',this);hoRenderAll()">
     <span class="nav-icon">💻</span>
-    <span class="nav-label">Horas Apple</span>
+    <span class="nav-label">Horas Micro</span>
   </button>
   <button class="nav-btn" onclick="showPage('page-saude',this);sauRender()">
     <span class="nav-icon">🏥</span>
@@ -2695,7 +2695,7 @@ window.renderBokashi=function(){
     #page-saude .sau-head p{font-size:.78rem;opacity:.7;margin:0;}
     #page-saude .sau-inner{max-width:560px;margin:0 auto;padding:1rem 1rem 0;}
     #page-saude .sau-tabs{display:flex;gap:6px;margin-bottom:14px;}
-    #page-saude .sau-tabs button{flex:1;padding:10px 4px;border-radius:12px;border:1px solid #d4ddd6;background:#fff;color:#4a6a60;font-size:.8rem;font-weight:600;cursor:pointer;font-family:inherit;}
+    #page-saude .sau-tabs button{flex:1;padding:10px 2px;border-radius:12px;border:1px solid #d4ddd6;background:#fff;color:#4a6a60;font-size:.72rem;font-weight:600;cursor:pointer;font-family:inherit;}
     #page-saude .sau-tabs button.on{background:#1f4d44;border-color:#1f4d44;color:#fff;}
     #page-saude .sau-card{background:#fff;border:1px solid #dfe6e0;border-radius:16px;padding:16px;margin-bottom:14px;}
     #page-saude .sau-h{font-family:'DM Mono',monospace;font-size:.62rem;text-transform:uppercase;letter-spacing:.12em;color:#5d9a8a;margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid #e6eee8;display:flex;justify-content:space-between;align-items:center;gap:8px;}
@@ -2738,6 +2738,8 @@ window.renderBokashi=function(){
     #page-saude .sau-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px;}
     #page-saude .sau-sum div{background:#eef4f0;border-radius:10px;padding:8px 4px;text-align:center;}
     #page-saude .sau-sum b{display:block;font-size:1.05rem;color:#1f4d44;}
+    #page-saude .sau-sum.two{grid-template-columns:1fr 1fr;}
+    #page-saude .sau-sum.two b{font-size:.95rem;}
     #page-saude .sau-sum span{font-size:.56rem;color:#6a8a80;text-transform:uppercase;letter-spacing:.05em;}
     #page-saude .sau-bar{height:8px;background:#e3ebe5;border-radius:99px;overflow:hidden;flex:1;}
     #page-saude .sau-bar i{display:block;height:100%;background:#4caf8a;border-radius:99px;}
@@ -2816,6 +2818,9 @@ let sauNu=sauLoad(SAU_NUT_KEY,sauDefNut);
 let sauOrLog=medJSON(SAU_ORTO_LOG,{});
 let sauDmLog=medJSON(SAU_DERM_LOG,{});
 let sauNuLog=medJSON(SAU_NUT_LOG,{});
+const SAU_ODO_KEY='saude_odonto_v1', SAU_ODO_LOG='saude_odonto_log_v1';
+let sauOd=sauLoad(SAU_ODO_KEY,sauDefOdo);
+let sauOdLog=medJSON(SAU_ODO_LOG,{});
 let sauDate=medKey(new Date());
 let sauTabNow='orto';
 
@@ -2844,15 +2849,16 @@ function sauIsEmpty(v){
 function sauSaveCfg(kind){
   if(kind==='o')medSave(SAU_ORTO_KEY,sauOr);
   else if(kind==='d')medSave(SAU_DERM_KEY,sauDm);
+  else if(kind==='od')medSave(SAU_ODO_KEY,sauOd);
   else medSave(SAU_NUT_KEY,sauNu);
 }
 function sauSaveLog(kind){
-  const m={o:[sauOrLog,SAU_ORTO_LOG],d:[sauDmLog,SAU_DERM_LOG],n:[sauNuLog,SAU_NUT_LOG]}[kind];
+  const m={o:[sauOrLog,SAU_ORTO_LOG],d:[sauDmLog,SAU_DERM_LOG],n:[sauNuLog,SAU_NUT_LOG],od:[sauOdLog,SAU_ODO_LOG]}[kind];
   Object.keys(m[0]).forEach(k=>{if(sauIsEmpty(m[0][k]))delete m[0][k];});
   medSave(m[1],m[0]);
 }
-function sauCfg(kind){return kind==='o'?sauOr:kind==='d'?sauDm:sauNu;}
-function sauLogOf(kind){return kind==='o'?sauOrLog:kind==='d'?sauDmLog:sauNuLog;}
+function sauCfg(kind){return kind==='o'?sauOr:kind==='d'?sauDm:kind==='od'?sauOd:sauNu;}
+function sauLogOf(kind){return kind==='o'?sauOrLog:kind==='d'?sauDmLog:kind==='od'?sauOdLog:sauNuLog;}
 function sauDay(kind){const L=sauLogOf(kind);return L[sauDate]||(L[sauDate]={});}
 function sauVal(id,v){const el=document.getElementById(id);if(el&&document.activeElement!==el)el.value=v==null?'':v;}
 function sauToggleCls(id,on){const el=document.getElementById(id);if(el)el.classList.toggle('on',!!on);}
@@ -2882,7 +2888,7 @@ function sauNavDay(dir){
 function sauGoToday(){sauDate=sauToday();sauRender();}
 function sauTab(t){
   sauTabNow=t;
-  ['orto','derm','nutri'].forEach(x=>{
+  ['orto','derm','nutri','odonto'].forEach(x=>{
     document.getElementById('sau-pane-'+x).style.display=(x===t)?'block':'none';
     document.getElementById('sau-tab-'+x).classList.toggle('on',x===t);
   });
@@ -2926,7 +2932,7 @@ function sauScalesHtml(scales,o,handler){
 }
 function sauOpenRel(only){
   const ym=sauYm(),r=relSnapshot(ym);
-  const key={orto:'orto',derm:'derm',nutri:'nut'}[only];
+  const key={orto:'orto',derm:'derm',nutri:'nut',odonto:'odo'}[only];
   if(!r||!r[key]){alert('Ainda não há registros neste mês para gerar o relatório. Navegue até um mês com registros ou registre algo hoje.');return;}
   relOpenPdf(ym,only);
 }
@@ -3248,14 +3254,139 @@ function sauNutStats(ym,closed){
   return r;
 }
 
+// =====================================================================
+//  ODONTO
+// =====================================================================
+function sauDefOdo(){return{consulta:'',retorno:'',conduta:'',questions:[],procs:[],pagtos:[]};}
+function sauBRL(v){return v==null?'—':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});}
+function sauParseBR(v){ // "dd/mm/aaaa" -> "aaaa-mm-dd" (ou '' se não entender)
+  const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec((v||'').trim());
+  if(!m)return '';
+  return `${m[3]}-${String(m[2]).padStart(2,'0')}-${String(m[1]).padStart(2,'0')}`;
+}
+function sauOdSet(f,v){sauOd[f]=v||'';sauSaveCfg('od');sauRender();}
+function sauOdConduta(v){sauOd.conduta=v;sauSaveCfg('od');}
+function sauAddProc(){
+  const desc=document.getElementById('sau-od-pdesc').value.trim();if(!desc)return;
+  const status=document.getElementById('sau-od-pstatus').value;
+  let k=document.getElementById('sau-od-pdate').value||'';
+  if(status==='feito'&&!k)k=sauToday();
+  sauOd.procs.push({id:sauId(),k:k,dente:document.getElementById('sau-od-pdente').value.trim(),desc:desc,
+    valor:sauNum(document.getElementById('sau-od-pval').value),nota:document.getElementById('sau-od-pnota').value.trim(),status:status});
+  ['sau-od-pdesc','sau-od-pdente','sau-od-pval','sau-od-pnota'].forEach(i=>{document.getElementById(i).value='';});
+  sauSaveCfg('od');sauRender();
+}
+function sauProcFeito(id){
+  const p=sauOd.procs.find(x=>x.id===id);if(!p)return;
+  const v=prompt('Data em que foi feito (dd/mm/aaaa). Deixe em branco para usar hoje:','');
+  if(v===null)return;
+  p.k=sauParseBR(v)||sauToday();p.status='feito';
+  sauSaveCfg('od');sauRender();
+}
+function sauProcValor(id){
+  const p=sauOd.procs.find(x=>x.id===id);if(!p)return;
+  const v=prompt('Valor do procedimento (R$). Deixe em branco para limpar:',p.valor==null?'':String(p.valor).replace('.',','));
+  if(v===null)return;
+  p.valor=sauNum(v);sauSaveCfg('od');sauRender();
+}
+function sauDelProc(id){
+  if(!confirm('Remover este procedimento?'))return;
+  sauOd.procs=sauOd.procs.filter(x=>x.id!==id);sauSaveCfg('od');sauRender();
+}
+function sauAddPag(){
+  const v=sauNum(document.getElementById('sau-od-gval').value);if(v==null||v<=0)return;
+  sauOd.pagtos.push({id:sauId(),k:document.getElementById('sau-od-gdate').value||sauToday(),v:v,nota:document.getElementById('sau-od-gnota').value.trim()});
+  ['sau-od-gval','sau-od-gnota'].forEach(i=>{document.getElementById(i).value='';});
+  sauSaveCfg('od');sauRender();
+}
+function sauDelPag(id){sauOd.pagtos=sauOd.pagtos.filter(x=>x.id!==id);sauSaveCfg('od');sauRender();}
+function sauTogglePlaca(){
+  const o=sauDay('od');if(o.pl)delete o.pl;else o.pl=true;
+  sauSaveLog('od');sauRender();
+}
+function sauOdTotals(){
+  const sum=a=>a.reduce((s,x)=>s+(x.valor||0),0);
+  const feitos=sum(sauOd.procs.filter(p=>p.status==='feito')),plan=sum(sauOd.procs.filter(p=>p.status!=='feito'));
+  const pago=sauOd.pagtos.reduce((s,x)=>s+(x.v||0),0);
+  return{feitos:feitos,plan:plan,pago:pago,saldo:Math.round((feitos-pago)*100)/100};
+}
+function sauProcRow(p,planned){
+  const quando=p.k?(planned?'previsto '+medFmt(p.k):sauFull(p.k)):'sem data';
+  return `<div class="sau-li"><div style="flex:1"><div class="sau-t"><b>${sauE(p.desc)}</b>${p.dente?` <span style="color:#6a8a80;font-size:.75rem">· ${sauE(p.dente)}</span>`:''}</div>
+    <div class="sau-d">${quando} · ${p.valor==null?'valor não informado':sauBRL(p.valor)}</div>${p.nota?`<div class="sau-d" style="color:#4a6a60">${sauE(p.nota)}</div>`:''}
+    <div class="sau-row" style="margin-top:6px;gap:6px">${planned?`<button class="sau-btn sm" onclick="sauProcFeito('${p.id}')">✓ Marcar como feito</button>`:''}<button class="sau-btn ghost sm" onclick="sauProcValor('${p.id}')">✎ Valor</button></div></div>
+    <button class="sau-x" title="Remover" onclick="sauDelProc('${p.id}')">×</button></div>`;
+}
+function sauRenderOdo(){
+  sauVal('sau-od-cons',sauOd.consulta);sauVal('sau-od-ret',sauOd.retorno);
+  document.getElementById('sau-od-ret-sub').textContent=sauOd.retorno?'Retorno: '+sauCountdown(sauOd.retorno):'Informe a data de retorno quando souber.';
+  const cd=document.getElementById('sau-od-conduta');if(document.activeElement!==cd)cd.value=sauOd.conduta||'';
+  document.getElementById('sau-q-od').innerHTML=sauQListHtml('od');
+  const plan=sauOd.procs.filter(p=>p.status!=='feito').sort((a,b)=>(a.k||'9999')<(b.k||'9999')?-1:1);
+  const done=sauOd.procs.filter(p=>p.status==='feito').sort(sauByK).reverse();
+  document.getElementById('sau-od-plan').innerHTML=plan.length?plan.map(p=>sauProcRow(p,true)).join(''):'<div class="sau-empty">Nenhum procedimento pendente.</div>';
+  document.getElementById('sau-od-done').innerHTML=done.length?done.map(p=>sauProcRow(p,false)).join(''):'<div class="sau-empty">Nenhum procedimento feito registrado ainda.</div>';
+  const t=sauOdTotals();
+  document.getElementById('sau-od-tot').innerHTML=`<div><b>${sauBRL(t.feitos)}</b><span>Procedimentos feitos</span></div><div><b>${sauBRL(t.plan)}</b><span>A fazer (previsto)</span></div><div><b>${sauBRL(t.pago)}</b><span>Total pago</span></div><div><b>${sauBRL(Math.abs(t.saldo))}</b><span>${t.saldo<0?'Crédito (pago a mais)':'A pagar'}</span></div>`;
+  const pg=sauOd.pagtos.slice().sort(sauByK).reverse().slice(0,8);
+  document.getElementById('sau-od-pags').innerHTML=pg.length?pg.map(g=>`<div class="sau-li"><span class="dt">${sauFull(g.k)}</span><span style="flex:1">${sauBRL(g.v)}${g.nota?' · '+sauE(g.nota):''}</span><button class="sau-x" title="Remover" onclick="sauDelPag('${g.id}')">×</button></div>`).join(''):'<div class="sau-empty">Nenhum pagamento registrado.</div>';
+  const o=sauOdLog[sauDate]||{};
+  document.getElementById('sau-od-placa').innerHTML=`<div class="sau-item${o.pl?' done':''}" onclick="sauTogglePlaca()"><div class="sau-box">✓</div><div><div class="sau-t">Usei a placa de bruxismo</div></div></div>`;
+  const st=sauOdoStats(sauYm(),false);
+  document.getElementById('sau-od-sum-title').textContent=`Resumo · ${MED_MON_FULL[+sauYm().slice(5)-1]} / ${sauYm().slice(0,4)}`;
+  document.getElementById('sau-od-sum').innerHTML=st?`<div><b>${st.procs.length}</b><span>Procedimentos</span></div><div><b>${st.placaPct==null?'—':st.placaPct+'%'}</b><span>Uso da placa</span></div><div><b>${sauBRL(st.valorMes)}</b><span>Valor do mês</span></div><div><b>${sauBRL(st.pagoMes)}</b><span>Pago no mês</span></div>`
+    :'<div style="grid-column:1/-1"><span>Sem registros neste mês</span></div>';
+}
+function sauOdoStats(ym,closed){
+  const days=Object.keys(sauOdLog).filter(k=>k.startsWith(ym+'-')).sort();
+  const procs=sauOd.procs.filter(p=>p.status==='feito'&&p.k&&p.k.startsWith(ym+'-')).sort(sauByK);
+  const pags=sauOd.pagtos.filter(g=>g.k.startsWith(ym+'-')).sort(sauByK);
+  const cons=!!(sauOd.consulta&&sauOd.consulta.startsWith(ym+'-'));
+  if(!days.length&&!procs.length&&!pags.length&&!cons)return null;
+  const exp=sauExpectedDays(ym,sauOdLog),used=days.filter(k=>sauOdLog[k].pl).length;
+  const r={ym:ym,exp:exp,daysLogged:days.length,placaUsed:used,placaPct:exp?Math.round(100*used/exp):null,
+    procs:procs.map(p=>({k:p.k,dente:p.dente,desc:p.desc,valor:p.valor,nota:p.nota})),
+    valorMes:procs.reduce((s,p)=>s+(p.valor||0),0),
+    pags:pags.map(g=>({k:g.k,v:g.v,nota:g.nota})),pagoMes:pags.reduce((s,g)=>s+g.v,0),
+    consulta:(cons||!closed)?sauOd.consulta:null,conduta:(cons||!closed)?(sauOd.conduta||'').trim():''};
+  if(!closed){
+    r.retorno=sauOd.retorno;r.perguntas=sauOd.questions.filter(q=>!q.done).map(q=>q.t);
+    r.planejados=sauOd.procs.filter(p=>p.status!=='feito').map(p=>({k:p.k,dente:p.dente,desc:p.desc,valor:p.valor}));
+    r.tot=sauOdTotals();
+  }
+  return r;
+}
+function sauOdoCard(o){
+  let h=`<div class="rel-grid"><div><b>${o.procs.length}</b><span>Procedimentos</span></div><div><b>${o.placaPct==null?'—':o.placaPct+'%'}</b><span>Uso da placa</span></div><div><b>${sauBRL(o.valorMes)}</b><span>Valor do mês</span></div><div><b>${sauBRL(o.pagoMes)}</b><span>Pago no mês</span></div></div>`;
+  h+=`<div class="rel-line" style="margin-top:6px;">${o.daysLogged} dia(s) com registro de placa${o.consulta?' · consulta em '+sauFull(o.consulta):''}${o.tot?' · a pagar no total: '+sauBRL(Math.max(0,o.tot.saldo)):''}</div>`;
+  return h;
+}
+function sauPdfOdo(o){
+  const E=sauE,fk=k=>medFmt(k);
+  let h='<h2>Odontologia</h2>';
+  if(!o)return h+'<div class="sub">Sem registros neste mês.</div>';
+  if(o.consulta)h+=`<div class="sub">Consulta: ${sauFull(o.consulta)}${o.retorno?' · retorno previsto: '+sauFull(o.retorno):''}</div>`;
+  else if(o.retorno)h+=`<div class="sub">Retorno previsto: ${sauFull(o.retorno)}</div>`;
+  if(o.conduta)h+=`<h3>Conduta</h3><div style="white-space:pre-wrap">${E(o.conduta)}</div>`;
+  h+=`<div class="kv"><div><b>${o.placaUsed} de ${o.exp}</b><span>Dias com placa de bruxismo</span></div><div><b>${o.placaPct==null?'—':o.placaPct+'%'}</b><span>Uso da placa</span></div></div>`;
+  if(o.procs.length)h+=`<h3>Procedimentos realizados neste mês</h3><table><tr><th>Data</th><th>Dente / região</th><th>Procedimento</th><th class="c">Valor</th><th>Observação</th></tr>${o.procs.map(p=>`<tr><td>${fk(p.k)}</td><td>${E(p.dente||'')}</td><td>${E(p.desc)}</td><td class="c">${p.valor==null?'—':sauBRL(p.valor)}</td><td>${E(p.nota||'')}</td></tr>`).join('')}</table>`;
+  if(o.planejados&&o.planejados.length)h+='<h3>Procedimentos pendentes / planejados</h3><ul>'+o.planejados.map(p=>`<li>${E(p.desc)}${p.dente?' ('+E(p.dente)+')':''}${p.k?' · previsto '+sauFull(p.k):''}${p.valor!=null?' · '+sauBRL(p.valor):''}</li>`).join('')+'</ul>';
+  h+=`<h3>Valores</h3><div class="kv"><div><b>${sauBRL(o.valorMes)}</b><span>Procedimentos do mês</span></div><div><b>${sauBRL(o.pagoMes)}</b><span>Pago no mês</span></div>${o.tot?`<div><b>${sauBRL(o.tot.feitos)}</b><span>Total dos procedimentos feitos</span></div><div><b>${sauBRL(o.tot.pago)}</b><span>Total pago</span></div><div><b>${sauBRL(Math.abs(o.tot.saldo))}</b><span>${o.tot.saldo<0?'Crédito':'A pagar'}</span></div>`:''}</div>`;
+  if(o.pags.length)h+=`<table><tr><th>Data</th><th class="c">Valor pago</th><th>Observação</th></tr>${o.pags.map(g=>`<tr><td>${fk(g.k)}</td><td class="c">${sauBRL(g.v)}</td><td>${E(g.nota||'')}</td></tr>`).join('')}</table>`;
+  if(o.perguntas){h+='<h3>Perguntas para a próxima consulta</h3>';h+=o.perguntas.length?'<ul>'+o.perguntas.map(t=>`<li>${E(t)}</li>`).join('')+'</ul>':'<div class="sub">Nenhuma pergunta pendente.</div>';}
+  return h;
+}
+
 // meses que têm algum registro de saúde (usado pelo Histórico)
 function sauMonthsWithData(){
   const set={};
-  [sauOrLog,sauDmLog,sauNuLog].forEach(L=>Object.keys(L).forEach(k=>{set[k.slice(0,7)]=1;}));
+  [sauOrLog,sauDmLog,sauNuLog,sauOdLog].forEach(L=>Object.keys(L).forEach(k=>{set[k.slice(0,7)]=1;}));
   sauOr.sessoes.forEach(s=>{set[s.k.slice(0,7)]=1;});
   sauOr.medidas.forEach(m=>{set[m.k.slice(0,7)]=1;});
   sauNu.bio.forEach(b=>{set[b.k.slice(0,7)]=1;});
-  [sauOr.ultConsulta,sauDm.consulta,sauNu.consulta].forEach(k=>{if(k)set[k.slice(0,7)]=1;});
+  sauOd.procs.forEach(p=>{if(p.k&&p.status==='feito')set[p.k.slice(0,7)]=1;});
+  sauOd.pagtos.forEach(g=>{set[g.k.slice(0,7)]=1;});
+  [sauOr.ultConsulta,sauDm.consulta,sauNu.consulta,sauOd.consulta].forEach(k=>{if(k)set[k.slice(0,7)]=1;});
   return Object.keys(set);
 }
 
@@ -3350,9 +3481,9 @@ function sauBuild(){
     <div class="sau-card">
       <div class="sau-h"><span>Consulta</span></div>
       <label class="sau-lbl">Data da consulta${kind==='o'?' (última)':''}</label>
-      <input type="date" id="sau-${pre}-${kind==='o'?'ult':'cons'}" onchange="${kind==='o'?"sauOrSet('ultConsulta',this.value)":kind==='d'?"sauDmSet('consulta',this.value)":"sauNuSet('consulta',this.value)"}">
+      <input type="date" id="sau-${pre}-${kind==='o'?'ult':'cons'}" onchange="${kind==='o'?"sauOrSet('ultConsulta',this.value)":kind==='d'?"sauDmSet('consulta',this.value)":kind==='od'?"sauOdSet('consulta',this.value)":"sauNuSet('consulta',this.value)"}">
       <label class="sau-lbl">Data de retorno</label>
-      <input type="date" id="sau-${pre}-ret" onchange="${kind==='o'?"sauOrSet('retorno',this.value)":kind==='d'?"sauDmSet('retorno',this.value)":"sauNuSet('retorno',this.value)"}">
+      <input type="date" id="sau-${pre}-ret" onchange="${kind==='o'?"sauOrSet('retorno',this.value)":kind==='d'?"sauDmSet('retorno',this.value)":kind==='od'?"sauOdSet('retorno',this.value)":"sauNuSet('retorno',this.value)"}">
       <div class="sau-sub" id="sau-${pre}-ret-sub"></div>
       ${extra||''}
       ${sauQCard(kind)}
@@ -3364,6 +3495,7 @@ function sauBuild(){
     <button id="sau-tab-orto" class="on" onclick="sauTab('orto')">🦵 Ortopedia</button>
     <button id="sau-tab-derm" onclick="sauTab('derm')">🧴 Dermato</button>
     <button id="sau-tab-nutri" onclick="sauTab('nutri')">🥗 Nutri</button>
+    <button id="sau-tab-odonto" onclick="sauTab('odonto')">🦷 Odonto</button>
   </div>
 
   <!-- ========== ORTOPEDIA ========== -->
@@ -3514,12 +3646,54 @@ function sauBuild(){
       <div class="sau-sum" id="sau-n-sum"></div>
       ${sauRelButton('nutri')}
     </div>
+
+  </div>
+  <!-- ========== ODONTO ========== -->
+  <div id="sau-pane-odonto" style="display:none">
+    ${consultaCard('od','od',`<label class="sau-lbl">Conduta (o que a dentista orientou)</label><textarea id="sau-od-conduta" placeholder="Ex.: tratamento, cuidados, o que observar…" onchange="sauOdConduta(this.value)"></textarea>`)}
+
+    <div class="sau-card">
+      <div class="sau-h"><span>Procedimentos · a fazer</span></div>
+      <div id="sau-od-plan"></div>
+      <div class="sau-h" style="margin-top:16px"><span>Procedimentos · feitos</span></div>
+      <div id="sau-od-done"></div>
+      <label class="sau-lbl">Novo procedimento</label>
+      <div class="sau-grid2"><select id="sau-od-pstatus"><option value="feito">Já feito</option><option value="planejado">A fazer</option></select><input type="date" id="sau-od-pdate" value="${today}"></div>
+      <div class="sau-sub" style="margin-top:4px">Data do procedimento (ou a prevista, se for “a fazer”).</div>
+      <input type="text" id="sau-od-pdesc" placeholder="O que foi/será feito (limpeza, restauração, canal…)" style="margin-top:8px">
+      <div class="sau-grid2" style="margin-top:8px"><input type="text" id="sau-od-pdente" placeholder="Dente / região"><input type="number" step="0.01" inputmode="decimal" id="sau-od-pval" placeholder="Valor (R$)"></div>
+      <input type="text" id="sau-od-pnota" placeholder="Observação (opcional)" style="margin-top:8px">
+      <div style="margin-top:8px"><button class="sau-btn" onclick="sauAddProc()">Adicionar procedimento</button></div>
+    </div>
+
+    <div class="sau-card">
+      <div class="sau-h"><span>Valores e pagamentos</span></div>
+      <div class="sau-sum two" id="sau-od-tot"></div>
+      <label class="sau-lbl">Registrar um pagamento</label>
+      <div class="sau-grid2"><input type="date" id="sau-od-gdate" value="${today}"><input type="number" step="0.01" inputmode="decimal" id="sau-od-gval" placeholder="Valor pago (R$)"></div>
+      <div class="sau-row" style="margin-top:8px"><input type="text" id="sau-od-gnota" placeholder="Observação (ex: parcela 1/3)"><button class="sau-btn" onclick="sauAddPag()">Registrar</button></div>
+      <div id="sau-od-pags" style="margin-top:10px"></div>
+    </div>
+
+    ${sauDateNav()}
+
+    <div class="sau-card">
+      <div class="sau-h"><span>Cuidados do dia · odonto</span></div>
+      <div id="sau-od-placa"></div>
+    </div>
+
+    <div class="sau-card">
+      <div class="sau-h"><span id="sau-od-sum-title">Resumo do mês</span></div>
+      <div class="sau-sum two" id="sau-od-sum"></div>
+      ${sauRelButton('odonto')}
+    </div>
+  </div>
   </div>`;
 }
 
 function sauRender(){
   sauRenderDate();
-  sauRenderOrto();sauRenderDerm();sauRenderNut();
+  sauRenderOrto();sauRenderDerm();sauRenderNut();sauRenderOdo();
 }
 sauBuild();
 sauRender();
@@ -3685,9 +3859,9 @@ function relBuild(ym){
   const meds=medMonthStats(ym);
   const psiq=psqMonthStats(ym);
   if(psiq&&closed){delete psiq.perguntas;delete psiq.psico;}   // pendências só fazem sentido no mês atual
-  const orto=sauOrtoStats(ym,closed),derm=sauDermStats(ym,closed),nut=sauNutStats(ym,closed);
-  if(!pain&&!meds&&!psiq&&!orto&&!derm&&!nut)return null;
-  return{ym:ym,label:relLabel(ym),pain:pain,meds:meds,psiq:psiq,orto:orto,derm:derm,nut:nut};
+  const orto=sauOrtoStats(ym,closed),derm=sauDermStats(ym,closed),nut=sauNutStats(ym,closed),odo=sauOdoStats(ym,closed);
+  if(!pain&&!meds&&!psiq&&!orto&&!derm&&!nut&&!odo)return null;
+  return{ym:ym,label:relLabel(ym),pain:pain,meds:meds,psiq:psiq,orto:orto,derm:derm,nut:nut,odo:odo};
 }
 
 function relMonthsWithData(){
@@ -3754,6 +3928,7 @@ function relCardHtml(r,live){
     ${sec('Ortopedia',r.orto?sauOrtoCard(r.orto):'','orto')}
     ${sec('Dermatologia',r.derm?sauDermCard(r.derm):'','derm')}
     ${sec('Nutrição',r.nut?sauNutCard(r.nut):'','nutri')}
+    ${sec('Odontologia',r.odo?sauOdoCard(r.odo):'','odonto')}
   </div>`;
 }
 
@@ -3764,7 +3939,7 @@ function relPdfHtml(r,only){
   const today=new Date();
   const gen=`${String(today.getDate()).padStart(2,'0')}/${String(today.getMonth()+1).padStart(2,'0')}/${today.getFullYear()}`;
   const fk=k=>medFmt(k);
-  let h=`<h1>Relatório de acompanhamento${only?' · '+({orto:'Ortopedia',derm:'Dermatologia',nutri:'Nutrição'}[only]||''):''}</h1>
+  let h=`<h1>Relatório de acompanhamento${only?' · '+({orto:'Ortopedia',derm:'Dermatologia',nutri:'Nutrição',odonto:'Odontologia'}[only]||''):''}</h1>
     <div class="sub">${r.label}${r.ym>=relCur()?' (parcial — mês em andamento)':''} · gerado em ${gen}</div>
     <div class="disc">Registro pessoal feito por Bruna no painel de acompanhamento, para apoiar a conversa na consulta. Não substitui avaliação médica.</div>`;
 
@@ -3823,6 +3998,7 @@ function relPdfHtml(r,only){
   if(show('orto'))h+=sauPdfOrto(r.orto);
   if(show('derm'))h+=sauPdfDerm(r.derm);
   if(show('nutri'))h+=sauPdfNut(r.nut);
+  if(show('odonto'))h+=sauPdfOdo(r.odo);
   return h;
 }
 
