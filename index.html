@@ -474,7 +474,7 @@ const __db = firebase.firestore();
 __db.enablePersistence().catch(()=>{});
 
 const __APP_ID = "painelBruna";
-const __KEY_PREFIXES = ["daily_meds_", "desven_days_", "med_control_", "painel_dores_", "psiq_", "painel_skincare_", "home_office_horas_", "home_office_dolar_", "home_office_bonus_", "az900_checked", "bokashi_", "saude_"];
+const __KEY_PREFIXES = ["daily_meds_", "desven_days_", "med_control_", "painel_dores_", "psiq_", "painel_skincare_", "home_office_horas_", "home_office_dolar_", "home_office_bonus_", "az900_checked", "bokashi_", "saude_", "home_office_empresas_"];
 
 function __keyMatches(k){
   return __KEY_PREFIXES.some(p => k === p || k.indexOf(p) === 0);
@@ -867,8 +867,38 @@ function __bootApp(){
     <div class="ho-header">
       <div class="ho-badge">Home Office</div>
       <h2>Suas horas,<br><em>seu valor.</em></h2>
-      <p>$8,00 por hora trabalhada · limite de 10h pagas por dia</p>
+      <p id="ho-header-sub"></p>
       <p class="ho-header-note">Os dados de todos os meses ficam salvos automaticamente neste navegador — nada é apagado quando o mês vira.</p>
+    </div>
+
+    <div class="ho-form-card" id="ho-co-card">
+      <div class="ho-form-title">Empresa</div>
+      <div class="ho-form-row">
+        <div class="ho-field"><select id="ho-co-select" onchange="hoCoSelect(this.value)"></select></div>
+        <div class="ho-field ho-field-sm"><button class="ho-save-btn" style="margin:0;padding:10px 12px" onclick="hoCoToggle()">⚙️ Editar</button></div>
+      </div>
+      <div id="ho-co-edit" style="display:none;margin-top:12px">
+        <div class="ho-form-row">
+          <div class="ho-field"><label>Nome</label><input type="text" id="ho-co-name"></div>
+          <div class="ho-field ho-field-sm"><label>US$/hora</label><input type="text" inputmode="decimal" id="ho-co-rate" placeholder="0,00"></div>
+        </div>
+        <div class="ho-form-row">
+          <div class="ho-field ho-field-sm"><label>Limite h/dia (0 = sem)</label><input type="number" id="ho-co-limit" min="0" max="24"></div>
+          <div class="ho-field"><label>Ciclo</label>
+            <select id="ho-co-cycle" onchange="hoCoCycleUi()">
+              <option value="quinz">Quinzenal: 1–15 e 16–fim</option>
+              <option value="m15">Dia 15 ao dia 14</option>
+            </select></div>
+        </div>
+        <div class="ho-form-row" id="ho-co-pay-row">
+          <div class="ho-field ho-field-sm"><label>1ª quinz. paga até o dia</label><input type="number" id="ho-co-pay1" min="1" max="31"></div>
+          <div class="ho-field ho-field-sm"><label>2ª quinz. paga até o dia (mês seguinte)</label><input type="number" id="ho-co-pay2" min="1" max="31"></div>
+        </div>
+        <button class="ho-save-btn" onclick="hoCoSaveEdit()">Salvar empresa</button>
+        <button class="ho-save-btn" style="margin-top:8px;background:transparent;border:1px solid currentColor" onclick="hoCoNew()">➕ Nova empresa</button>
+        <button class="ho-save-btn" style="margin-top:8px;background:transparent;border:1px solid #c0392b;color:#c0392b" onclick="hoCoDelete()">Excluir empresa</button>
+        <div class="ho-form-hint" id="ho-co-hint"></div>
+      </div>
     </div>
 
     <div class="ho-rate-card">
@@ -965,7 +995,7 @@ function __bootApp(){
 
     <div class="ho-month-section">
       <h3>Resumo por ciclo de pagamento</h3>
-      <p class="ho-section-hint">Cada ciclo vai do dia 15 de um mês até o dia 14 do mês seguinte.</p>
+      <p class="ho-section-hint" id="ho-cycle-hint"></p>
       <table class="ho-table">
         <thead><tr><th>Ciclo</th><th>Horas</th><th>Dias</th><th>Bônus</th><th>$</th><th>R$</th></tr></thead>
         <tbody id="ho-cycle-table-body"></tbody>
@@ -998,7 +1028,7 @@ function __bootApp(){
   </button>
   <button class="nav-btn" onclick="showPage('page-ho',this);hoRenderAll()">
     <span class="nav-icon">💻</span>
-    <span class="nav-label">Horas Micro</span>
+    <span class="nav-label">Horas Home</span>
   </button>
   <button class="nav-btn" onclick="showPage('page-saude',this);sauRender()">
     <span class="nav-icon">🏥</span>
@@ -1714,9 +1744,36 @@ try {
 
 
 /* ===== HOME OFFICE (horas de trabalho remoto) ===== */
-const HO_RATE=8;        // valor por hora trabalhada
-const HO_LIMIT=10;      // limite de horas pagas por dia
-const HO_STORAGE_KEY='home_office_horas_v1';
+/* ---- Empresas: cada uma com taxa/hora, limite diário e tipo de ciclo ---- */
+const HO_CO_KEY='home_office_empresas_v1';
+function hoCoDefaults(){
+  return{sel:'micro1',list:[
+    {id:'apple',name:'Apple',rate:8,limit:10,cycle:'m15',pay1:0,pay2:0},
+    {id:'micro1',name:'Micro1',rate:0,limit:0,cycle:'quinz',pay1:20,pay2:5}
+  ]};
+}
+function hoCoLoad(){
+  try{
+    const d=JSON.parse(localStorage.getItem(HO_CO_KEY)||'null');
+    if(d&&Array.isArray(d.list)&&d.list.length){
+      if(!d.list.some(c=>c.id===d.sel))d.sel=d.list[0].id;
+      return d;
+    }
+  }catch{}
+  return hoCoDefaults();
+}
+function hoCoSave(d){try{localStorage.setItem(HO_CO_KEY,JSON.stringify(d));}catch{}}
+function hoCur(){const d=hoCoLoad();return d.list.find(c=>c.id===d.sel)||d.list[0];}
+// A Apple (dados antigos) mantém as chaves originais; as demais empresas têm chave própria
+function hoHKey(c){return c.id==='apple'?'home_office_horas_v1':`home_office_horas_${c.id}_v1`;}
+function hoBKey(c){return c.id==='apple'?'home_office_bonus_v1':`home_office_bonus_${c.id}_v1`;}
+function hoPayDate(cs){
+  const c=hoCur();
+  if(c.cycle!=='quinz')return null;
+  if(cs.getDate()===1)return c.pay1?new Date(cs.getFullYear(),cs.getMonth(),c.pay1):null;
+  return c.pay2?new Date(cs.getFullYear(),cs.getMonth()+1,c.pay2):null;
+}
+function hoFmtDM(d){return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');}
 const HO_MONTHS_PT=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const HO_MONTHS_SHORT_PT=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const HO_WEEKDAYS_PT=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -1732,20 +1789,19 @@ function hoFormatHours(dec){
   return m===0?`${h}h`:`${h}h${String(m).padStart(2,'0')}`;
 }
 function hoFormatMoney(v){return'$'+(v||0).toFixed(2).replace('.',',');}
-function hoPaidHours(dec){return Math.min(dec||0,HO_LIMIT);}
-function hoPaidValue(dec){return hoPaidHours(dec)*HO_RATE;}
+function hoPaidHours(dec){const l=hoCur().limit;return l>0?Math.min(dec||0,l):(dec||0);}
+function hoPaidValue(dec){return hoPaidHours(dec)*(hoCur().rate||0);}
 
 function hoLoad(){
-  try{const raw=localStorage.getItem(HO_STORAGE_KEY);const map=raw?JSON.parse(raw):{};return typeof map==='object'&&map?map:{};}catch{return{};}
+  try{const raw=localStorage.getItem(hoHKey(hoCur()));const map=raw?JSON.parse(raw):{};return typeof map==='object'&&map?map:{};}catch{return{};}
 }
-function hoSave(map){try{localStorage.setItem(HO_STORAGE_KEY,JSON.stringify(map));}catch{}}
+function hoSave(map){try{localStorage.setItem(hoHKey(hoCur()),JSON.stringify(map));}catch{}}
 
 /* ---- Bônus (contabilizados pelo valor em US$, não por horas) ---- */
-const HO_BONUS_STORAGE_KEY='home_office_bonus_v1'; // mapa {data: valorUSD}
 function hoLoadBonuses(){
-  try{const raw=localStorage.getItem(HO_BONUS_STORAGE_KEY);const map=raw?JSON.parse(raw):{};return typeof map==='object'&&map?map:{};}catch{return{};}
+  try{const raw=localStorage.getItem(hoBKey(hoCur()));const map=raw?JSON.parse(raw):{};return typeof map==='object'&&map?map:{};}catch{return{};}
 }
-function hoSaveBonuses(map){try{localStorage.setItem(HO_BONUS_STORAGE_KEY,JSON.stringify(map));}catch{}}
+function hoSaveBonuses(map){try{localStorage.setItem(hoBKey(hoCur()),JSON.stringify(map));}catch{}}
 
 /* ---- Cotação do dólar (USD → BRL) ---- */
 const HO_RATE_STORAGE_KEY='home_office_dolar_v1'; // mapa {data:cotação}
@@ -1842,18 +1898,24 @@ function hoSetManualRate(){
   hoRenderAll();
 }
 
-// Ciclo de pagamento: começa no dia 15 de um mês e termina no dia 14 do mês seguinte.
-// Dado uma data qualquer, retorna o início (dia 15) do ciclo ao qual ela pertence.
+// Ciclos conforme a empresa: 'quinz' = 1–15 e 16–fim do mês; 'm15' = dia 15 até dia 14 do mês seguinte.
 function hoCycleStart(d){
+  if(hoCur().cycle==='quinz')return new Date(d.getFullYear(),d.getMonth(),d.getDate()<=15?1:16);
   let y=d.getFullYear(),m=d.getMonth();
   if(d.getDate()<15){m-=1;if(m<0){m=11;y-=1;}}
   return new Date(y,m,15);
 }
-function hoCycleEnd(cycleStart){return new Date(cycleStart.getFullYear(),cycleStart.getMonth()+1,14);}
-function hoCycleKey(cycleStart){return`${cycleStart.getFullYear()}-${String(cycleStart.getMonth()+1).padStart(2,'0')}`;}
-function hoCycleLabel(cycleStart,withYear){
-  const end=hoCycleEnd(cycleStart);
-  const base=`15 ${HO_MONTHS_SHORT_PT[cycleStart.getMonth()]} – 14 ${HO_MONTHS_SHORT_PT[end.getMonth()]}`;
+function hoCycleEnd(cs){
+  if(hoCur().cycle==='quinz')return cs.getDate()===1?new Date(cs.getFullYear(),cs.getMonth(),15):new Date(cs.getFullYear(),cs.getMonth()+1,0);
+  return new Date(cs.getFullYear(),cs.getMonth()+1,14);
+}
+function hoCycleKey(cs){
+  const b=`${cs.getFullYear()}-${String(cs.getMonth()+1).padStart(2,'0')}`;
+  return hoCur().cycle==='quinz'?b+(cs.getDate()===1?'-1':'-2'):b;
+}
+function hoCycleLabel(cs,withYear){
+  const end=hoCycleEnd(cs);
+  const base=`${cs.getDate()} ${HO_MONTHS_SHORT_PT[cs.getMonth()]} – ${end.getDate()} ${HO_MONTHS_SHORT_PT[end.getMonth()]}`;
   return withYear?`${base}/${end.getFullYear()}`:base;
 }
 function hoSumRange(map,startISO,endISO,bonusMap){
@@ -1900,7 +1962,8 @@ function hoRenderSummary(){
   document.getElementById('ho-cycle-hours').textContent=hoFormatHours(cRange.hours);
   document.getElementById('ho-cycle-value').textContent=hoFormatMoney(cRange.totalValue)+(cRange.bonusValue>0?` (+ bônus ${hoFormatMoney(cRange.bonusValue)})`:'');
   document.getElementById('ho-cycle-brl').textContent=cRange.hasRate?'≈ '+hoFormatBRL(cRange.totalValueBRL):'';
-  document.getElementById('ho-cycle-range').textContent=hoCycleLabel(cStart);
+  const pd=hoPayDate(cStart);
+  document.getElementById('ho-cycle-range').textContent=hoCycleLabel(cStart)+(pd?` · paga até ${hoFmtDM(pd)}`:'');
 
   const mStart=new Date(now.getFullYear(),now.getMonth(),1);
   const mEnd=new Date(now.getFullYear(),now.getMonth()+1,0);
@@ -1957,8 +2020,9 @@ function hoSaveEntry(){
   const map=hoLoad();
   map[date]=decimal;
   hoSave(map);
-  if(decimal>HO_LIMIT){
-    hint.textContent=`Registrado ${hoFormatHours(decimal)}. Apenas ${HO_LIMIT}h são pagas por dia (limite diário) — valor: ${hoFormatMoney(hoPaidValue(decimal))}.`;
+  const lim=hoCur().limit;
+  if(lim>0&&decimal>lim){
+    hint.textContent=`Registrado ${hoFormatHours(decimal)}. Apenas ${lim}h são pagas por dia (limite diário) — valor: ${hoFormatMoney(hoPaidValue(decimal))}.`;
     hint.className='ho-form-hint visible';
   }else{
     hint.textContent=`Salvo! ${hoFormatHours(decimal)} → ${hoFormatMoney(hoPaidValue(decimal))}`;
@@ -2149,7 +2213,8 @@ function hoRenderCycleTable(){
   }
   tbody.innerHTML=keys.map(key=>{
     const r=byCycle[key];
-    const label=hoCycleLabel(r.start,true);
+    const pdt=hoPayDate(r.start);
+    const label=hoCycleLabel(r.start,true)+(pdt?`<br><small style="color:#8c9b98">paga até ${hoFmtDM(pdt)}</small>`:'');
     const totalValue=r.value+r.bonus;
     const totalBRL=r.valueBRL+r.bonusBRL;
     const brl=r.hasRate?hoFormatBRL(totalBRL):'—';
@@ -2158,7 +2223,73 @@ function hoRenderCycleTable(){
   }).join('');
 }
 
+function hoCoRenderCard(){
+  const d=hoCoLoad();const c=hoCur();
+  const sel=document.getElementById('ho-co-select');
+  sel.innerHTML=d.list.map(x=>`<option value="${x.id}"${x.id===c.id?' selected':''}>${x.name.replace(/</g,'&lt;')}</option>`).join('');
+  const rateTxt=c.rate>0?`$${c.rate.toFixed(2).replace('.',',')} por hora`:'defina a taxa por hora em ⚙️ Editar';
+  const limTxt=c.limit>0?` · limite de ${c.limit}h pagas por dia`:' · sem limite diário';
+  document.getElementById('ho-header-sub').textContent=`${c.name}: ${rateTxt}${limTxt}`;
+  document.getElementById('ho-cycle-hint').textContent=c.cycle==='quinz'
+    ?`Ciclos quinzenais: dia 1 ao 15 e dia 16 ao fim do mês.${c.pay1?` A 1ª quinzena é paga até o dia ${c.pay1}`:''}${c.pay2?` e a 2ª até o dia ${c.pay2} do mês seguinte.`:'.'}`
+    :'Cada ciclo vai do dia 15 de um mês até o dia 14 do mês seguinte.';
+}
+function hoCoFill(){
+  const c=hoCur();
+  document.getElementById('ho-co-name').value=c.name;
+  document.getElementById('ho-co-rate').value=c.rate>0?String(c.rate).replace('.',','):'';
+  document.getElementById('ho-co-limit').value=c.limit||0;
+  document.getElementById('ho-co-cycle').value=c.cycle;
+  document.getElementById('ho-co-pay1').value=c.pay1||'';
+  document.getElementById('ho-co-pay2').value=c.pay2||'';
+  hoCoCycleUi();
+}
+function hoCoCycleUi(){document.getElementById('ho-co-pay-row').style.display=document.getElementById('ho-co-cycle').value==='quinz'?'flex':'none';}
+function hoCoToggle(){
+  const el=document.getElementById('ho-co-edit');
+  const open=el.style.display==='none';
+  el.style.display=open?'block':'none';
+  if(open)hoCoFill();
+}
+function hoCoSelect(id){
+  const d=hoCoLoad();d.sel=id;hoCoSave(d);
+  hoRenderAll();hoOnDateChange();hoOnBonusDateChange();
+  if(document.getElementById('ho-co-edit').style.display!=='none')hoCoFill();
+}
+function hoCoSaveEdit(){
+  const d=hoCoLoad();const c=d.list.find(x=>x.id===d.sel);
+  const hint=document.getElementById('ho-co-hint');
+  const name=document.getElementById('ho-co-name').value.trim();
+  if(!name){hint.textContent='Informe o nome da empresa.';hint.className='ho-form-hint visible';return;}
+  const rate=parseFloat((document.getElementById('ho-co-rate').value||'0').replace(',','.'));
+  if(isNaN(rate)||rate<0){hint.textContent='Taxa por hora inválida.';hint.className='ho-form-hint visible';return;}
+  c.name=name;c.rate=rate;
+  c.limit=Math.max(0,parseFloat(document.getElementById('ho-co-limit').value)||0);
+  c.cycle=document.getElementById('ho-co-cycle').value;
+  c.pay1=Math.min(31,Math.max(0,parseInt(document.getElementById('ho-co-pay1').value)||0));
+  c.pay2=Math.min(31,Math.max(0,parseInt(document.getElementById('ho-co-pay2').value)||0));
+  hoCoSave(d);
+  hint.textContent='Empresa salva!';hint.className='ho-form-hint visible ok';
+  hoRenderAll();
+}
+function hoCoNew(){
+  const d=hoCoLoad();
+  const id='c'+Date.now().toString(36);
+  d.list.push({id,name:'Nova empresa',rate:0,limit:0,cycle:'quinz',pay1:0,pay2:0});
+  d.sel=id;hoCoSave(d);
+  hoRenderAll();hoOnDateChange();hoOnBonusDateChange();hoCoFill();
+}
+function hoCoDelete(){
+  const d=hoCoLoad();
+  if(d.list.length<2){const h=document.getElementById('ho-co-hint');h.textContent='Precisa ficar pelo menos uma empresa.';h.className='ho-form-hint visible';return;}
+  const c=hoCur();
+  if(!confirm(`Excluir a empresa "${c.name}"? As horas lançadas ficam guardadas, mas deixam de aparecer.`))return;
+  d.list=d.list.filter(x=>x.id!==c.id);d.sel=d.list[0].id;hoCoSave(d);
+  hoRenderAll();hoOnDateChange();hoOnBonusDateChange();hoCoFill();
+}
+
 function hoRenderAll(){
+  hoCoRenderCard();
   const dateInput=document.getElementById('ho-input-date');
   if(dateInput&&!dateInput.value)dateInput.value=hoTodayStr();
   const bonusDateInput=document.getElementById('ho-bonus-input-date');
